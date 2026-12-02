@@ -14,6 +14,8 @@ concurrency:
 env:
   APP_NAME: dune
   HOST_PORT: 8081
+  KIND_CLUSTER: learn
+  NAMESPACE: mac-utm
 
 jobs:
   validate:
@@ -59,3 +61,17 @@ jobs:
           sleep 2
           curl --fail --silent http://localhost:${{ env.HOST_PORT }} > /dev/null
           echo "Container is healthy and serving HTTP 200!"
+      
+      - name: free port
+        run: docker rm -f hello-app || true
+
+      - name: load image to cluster
+        run:  kind load docker-image ${{ env.APP_NAME}}:latest --name ${{ env.KIND_CLUSTER }}
+      
+      - name: Apply Kubernetes manifests and wait for rollout
+        run: |
+          kubectl create namespace ${{ env.NAMESPACE }} --dry-run=client -o yaml | kubectl apply -f -
+          kubectl apply -f k8s/
+          kubectl rollout status deployment/dune -n ${{ env.NAMESPACE }} --timeout=120s
+      
+
